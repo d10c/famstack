@@ -24,7 +24,10 @@ ARG QUARTZ_TAG=v4.5.2
 # `coreutils` gives us GNU `env`: Quartz's CLI shebang uses
 # `#!/usr/bin/env -S node ...`, and BusyBox's `env` (Alpine's default)
 # doesn't understand `-S`, so the container crash-loops without it.
-RUN apk add --no-cache git tini coreutils
+# The CDN can truncate the community index; use Alpine's official mirror.
+# Base images name either dl-cdn.alpinelinux.org/alpine/ or cdn.alpinelinux.org/.
+RUN sed -i -E 's#https://(dl-)?cdn\.alpinelinux\.org/(alpine/)?#https://dl-2.alpinelinux.org/alpine/#' /etc/apk/repositories \
+ && apk add --no-cache git tini coreutils
 
 WORKDIR /app
 
