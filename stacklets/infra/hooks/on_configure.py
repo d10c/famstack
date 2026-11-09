@@ -1,17 +1,19 @@
-"""First run: say what infra takes on, then ask for the DNS token if needed.
+"""First run: say what infra takes on, then ask for DNS credentials if needed.
 
 Infra is DNS and the entry point for the whole home network, which no
 other stacklet is, so its first setup says so once, as a form that needs a
 yes (ADR-021): in a terminal a question, without one
 `--answer understood=yes`. A no installs nothing.
 
-With `[core] dns_provider` set and no token stored, the provider's API
-token is asked next, as a secret: read without echo in a terminal, from
+With `[core] dns_provider` set and its credentials not all stored, they
+are asked next, as secrets: read without echo in a terminal, from
 `--answers <file>` or stdin otherwise, and kept only in the secret store.
-`stack infra dns-token` replaces it later; on_start stops a start that
-has none.
+A token provider answers `dns_token`; Route53 answers `aws_access_key_id`
+and `aws_secret_access_key`. `stack infra dns-token` replaces them later;
+on_start stops a start that lacks one.
 """
 
+from stack.caddy import DNS_CREDENTIALS
 from stack.forms import Form
 from stack.hooks import Cancelled
 
@@ -45,26 +47,40 @@ NETWORK = Form(
 )
 
 
+# The answer key of each secret. A token keeps the key it always had.
+_ANSWER = {"DNS_API_TOKEN": "dns_token"}
+
+
+def _answer_key(secret: str) -> str:
+    return _ANSWER.get(secret, secret.lower())
+
+
+def _title(secret: str) -> str:
+    return "DNS API token" if secret == "DNS_API_TOKEN" else secret
+
+
 def _token_form(provider: str) -> Form:
     kind = TOKEN_KIND.get(provider, "an API token")
+    secrets = DNS_CREDENTIALS[provider]
     return Form(
         id="infra.dns-token",
-        title="DNS provider token",
+        title="DNS provider credentials",
         text=(f"HTTPS through {provider} needs {kind}. Caddy uses it to prove "
               "you own the domain when it asks Let's Encrypt for certificates. "
               "It is kept in the stack's secret store, never in stack.toml."),
         schema={
             "type": "object",
             "properties": {
-                "dns_token": {
+                _answer_key(name): {
                     "type": "string",
-                    "title": "DNS API token",
+                    "title": _title(name),
                     "writeOnly": True,
                     "pattern": r"\S",
-                    "x-pattern-error": "The token is empty.",
-                },
+                    "x-pattern-error": f"{_title(name)} is empty.",
+                }
+                for name in secrets
             },
-            "required": ["dns_token"],
+            "required": [_answer_key(name) for name in secrets],
         },
     )
 
@@ -75,7 +91,8 @@ def questions(ctx, answers):
     if answers.get("understood") is False:
         return None
     provider = ctx.stack._cfg("core", "dns_provider")
-    if provider and not ctx.secret("DNS_API_TOKEN"):
+    if provider in DNS_CREDENTIALS and not all(
+            ctx.secret(name) for name in DNS_CREDENTIALS[provider]):
         return _token_form(provider).pending(answers)
     return None
 
@@ -83,9 +100,12 @@ def questions(ctx, answers):
 def apply(ctx, answers):
     if answers.get("understood") is False:
         raise Cancelled("Cancelled. Infrastructure was not set up.")
-    if "dns_token" in answers:
-        token = answers["dns_token"].strip()
-        ctx.secret("DNS_API_TOKEN", token)
-        # The token itself is never printed. Its length tells a complete
+    provider = ctx.stack._cfg("core", "dns_provider")
+    for name in DNS_CREDENTIALS.get(provider, ()):
+        if _answer_key(name) not in answers:
+            continue
+        value = answers[_answer_key(name)].strip()
+        ctx.secret(name, value)
+        # The value itself is never printed. Its length tells a complete
         # paste from a truncated one.
-        ctx.step(f"DNS API token stored ({len(token)} characters)")
+        ctx.step(f"{_title(name)} stored ({len(value)} characters)")

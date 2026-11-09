@@ -245,6 +245,8 @@ Available template variables:
 | `{ai_whisper_model}` | `stack.toml` → `[ai].whisper_model`, default `whisper-1` |
 | `{ai_default_model}` | `stack.toml` → `[ai].default` |
 | `{messages_server_name}` | `stack.toml` → `[messages].server_name` |
+| `{infra_proxy_bind_ip}` | `stack.toml` → `[infra].proxy_bind_ip`, default `"0.0.0.0"`; host interface for Caddy's published ports only |
+| `{infra_aws_region}` | `stack.toml` → `[infra].aws_region`, default `"us-east-1"`; AWS region for Route53 |
 | `{url}`, `{<id>_url}`, `{home_url}` | Public URLs: `http://<ip>:<port>` in port mode; `https://<id>.<domain>` in domain mode once `[core].dns_provider` is set, `http://` before that |
 | `{browser_url}` | The address to open in a browser on this Mac: `{url}` in domain mode, `http://localhost:<port>` in port mode, because a web app that needs WebCrypto (Element) only runs over HTTPS or on localhost |
 | `{url_host}` | The host of `{url}`: `<id>.<domain>` in domain mode, `{ip}` in port mode. For a protocol the stacklet serves under the same name besides HTTP, such as Forgejo's SSH |

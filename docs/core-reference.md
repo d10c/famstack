@@ -504,7 +504,7 @@ a `BadEvent`, and no bot handler sees it.
 
 ## How to turn on HTTPS
 
-To turn on HTTPS, set `[core] dns_provider` to `"hetzner"` or `"cloudflare"`. The global block then makes Let's
+To turn on HTTPS, set `[core] dns_provider` to `"hetzner"`, `"cloudflare"` or `"route53"`. The global block then makes Let's
 Encrypt the issuer for every certificate, through a DNS-01 challenge at that provider:
 
 ```
@@ -534,6 +534,23 @@ serves on its admin endpoint. infra's `on_start` refuses two cases:
 
 - a provider that the image has no plugin for;
 - a missing token.
+
+**Route53.** Route53's issuer uses `dns route53`, without a token argument. Its AWS SDK reads `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY` from the environment. `stack infra dns-token` stores both as infra secrets with the same names.
+Interactive input is hidden; piped input is two lines, access key ID then secret access key. An incomplete pair leaves
+the stored credentials unchanged. The first-run question and the start hook check both, independently of any stored
+`DNS_API_TOKEN`. The command stores long-lived IAM access keys, not temporary session credentials. `AWS_REGION` comes
+from `[infra] aws_region`, default `us-east-1`.
+
+**Certificate resolvers.** `[infra] dns_resolvers` is a list of DNS servers for certificate checks, for example
+`["1.1.1.1"]` to bypass local wildcard DNS rewrites. With a nonempty list the issuer gets a `resolvers` directive, for
+any provider. An empty list (the default) uses Caddy's default resolver. It does not configure AdGuard's upstream DNS
+servers.
+
+**The proxy's interface.** Caddy's published ports (80/TCP, 443/TCP and 443/UDP) bind to `[infra] proxy_bind_ip`,
+default `0.0.0.0`. Set it to the Mac's VPN IPv4 address for VPN-only access, and point the DNS records there. The
+address must exist when the proxy starts. It applies to every Caddy site, `Caddyfile.local` included; it changes
+neither AdGuard's DNS bindings nor `PORT_BIND_IP`, which keeps backend services on loopback in domain mode.
 
 **The URLs.** With `dns_provider` set, the URLs that the runtime renders (`{url}`, `{<id>_url}`, `{home_url}`) are
 `https://`. `[core] https = true` does the same for a reverse proxy in front of the stack that is not this one.
@@ -671,8 +688,8 @@ family_domain = ""                    # its own web address, optional:
                                       # people's emails (`stack family`).
                                       # Not `domain`.
 domain        = ""                    # empty = port mode
-dns_provider  = ""                    # domain mode: "hetzner" or
-                                      # "cloudflare" serves HTTPS with
+dns_provider  = ""                    # domain mode: "hetzner", "cloudflare"
+                                      # or "route53" serves HTTPS with
                                       # certificates via DNS-01; empty
                                       # serves plain HTTP. The API token
                                       # is a secret (`stack infra
@@ -692,6 +709,11 @@ shared_bucket = "family"              # slug for the shared/institutional
                                       # live at <vault>/<localpart>/. Default
                                       # "family" fits famstack; non-family
                                       # deployments override.
+
+[infra]
+proxy_bind_ip = "0.0.0.0"      # Caddy only; a VPN IPv4 address restricts it
+dns_resolvers = []             # certificate DNS checks, e.g. ["1.1.1.1"]
+aws_region = "us-east-1"       # Route53; credentials are infra secrets
 
 [updates]
 schedule = "0 0 3 * * *"        # Watchtower cron (3am nightly)
