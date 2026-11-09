@@ -2,6 +2,7 @@
 
 import json as _json
 import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -175,6 +176,26 @@ class TestComposeBuildRefreshesBaseImages:
         pulled, cached = self._build(docker_scripted, 1, 0)
         assert "--pull" in pulled
         assert cached[cached.index("build"):] == ["build"]
+
+    def test_a_failed_cached_build_is_reported_to_the_caller(self):
+        from stack import docker
+        import subprocess
+
+        with patch("subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 1),
+            subprocess.CompletedProcess([], 1),
+        ]):
+            assert docker.compose_build("/tmp/compose.yml") == 1
+
+    def test_a_successful_cached_build_allows_startup(self):
+        from stack import docker
+        import subprocess
+
+        with patch("subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 1),
+            subprocess.CompletedProcess([], 0),
+        ]):
+            assert docker.compose_build("/tmp/compose.yml") == 0
 
 
 class TestComposePullFetchesOnlyWhatIsMissing:
