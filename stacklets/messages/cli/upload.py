@@ -82,8 +82,10 @@ def run(args, stacklet, config):
     if not config["is_healthy"]():
         return {"error": "Messages is not running — start it with 'stack up messages'"}
 
-    # sys.argv: ['stack', 'messages', 'upload', <room>, <path>, ...]
-    room, path_str, sender, caption, err = _parse_argv(sys.argv[3:])
+    # The framework passes the arguments after the command name; sys.argv
+    # serves callers that run the plugin without them.
+    argv = args if args else sys.argv[3:]
+    room, path_str, sender, caption, err = _parse_argv(argv)
     if err or room is None or path_str is None:
         return {"error": err or _USAGE}
 

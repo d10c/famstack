@@ -727,6 +727,21 @@ ocr_languages = ["deu", "eng", "nld", "srp", "srp_latn", "urd"]
 
 The commonly needed codes here are `nld` (Dutch), `srp` (Serbian Cyrillic), `srp_latn` (Serbian Latin), and `urd` (Urdu). famstack configures both Paperless's active OCR language list and the extra Tesseract packages required by languages not bundled in the Paperless image. More active OCR languages increase CPU time per page, so include only languages your archive needs.
 
+**Importing a folder of documents.** `stack docs import` recursively scans PDF, scanned-image, Office, and OpenDocument files. Its manifest and cursor live under `data_dir/docs/import/`, outside the source tree. Every file is posted to the Matrix `#documents` room, so the archivist performs OCR, classification, source preservation, and wiki mirroring through the same path as a family upload.
+
+```bash
+./stack docs import --source /Volumes/archive/documents       # scan and save a manifest
+./stack docs import --status                                  # show all sources and progress
+./stack docs import --proceed 100                             # file the next 100 documents
+./stack docs import --proceed 10 --dry-run                    # preview without uploading
+./stack docs import --proceed 100 --as marge                  # preserve sender attribution
+./stack docs import --source /Volumes/archive/documents --proceed 100
+```
+
+The cursor is saved after every successful upload. If one file fails, the command exits with that filename and error, and the next run resumes at the failed file.
+
+Choose the front door by content: photos and videos go through `stack photos import`; scanned pages, PDFs, and Office documents go through `stack docs import`; existing structured Markdown and text belong in the memory vault/wiki workflow and should not be forced through OCR.
+
 | | |
 |---|---|
 | Port | `42020` |
@@ -736,6 +751,7 @@ Useful commands:
 
 ```bash
 ./stack docs show <id>                     # current state
+./stack docs import --status               # bulk import progress
 ./stack docs classify <id>                 # re-run AI tagging
 ./stack docs reformat <id>                 # re-run OCR to clean markdown
 ./stack docs reprocess <id>                # full pipeline, respects bot.toml

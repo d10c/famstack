@@ -2014,6 +2014,7 @@ class Stack:
                         "instance_dir": str(self.instance_dir),
                         "manifest": stacklet.get("manifest", {}),
                         "stack": self.config,
+                        "stack_instance": self,
                         "secrets": self.secrets.all(),
                         "users": load_users(self.instance_dir),
                         # Lazy health probe — plugins call config["is_healthy"]()
