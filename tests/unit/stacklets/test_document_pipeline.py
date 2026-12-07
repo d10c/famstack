@@ -131,6 +131,19 @@ async def _process(pipeline, *, filename="note.txt", data=b"hello world this is 
     )
 
 
+def _encrypted_pdf(password: str) -> bytes:
+    import io
+
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=400)
+    writer.encrypt(password, owner_password="owner")
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
 class TestEarlyExits:
 
     @pytest.mark.asyncio
@@ -145,6 +158,21 @@ class TestEarlyExits:
         out = await _process(_pipeline(FakePaperless(duplicate=dup)))
         assert out.status == "duplicate"
         assert out.duplicate is dup
+
+    @pytest.mark.asyncio
+    async def test_a_pdf_that_needs_a_password_is_not_uploaded(self):
+        paperless = FakePaperless()
+        out = await _process(
+            _pipeline(paperless), filename="payslip.pdf", data=_encrypted_pdf("secret"),
+        )
+        assert out.status == "password_protected"
+        assert paperless.uploads == []
+
+    @pytest.mark.asyncio
+    async def test_a_pdf_encrypted_with_an_empty_password_is_filed(self):
+        paperless = FakePaperless(doc_id=None)
+        await _process(_pipeline(paperless), filename="flyer.pdf", data=_encrypted_pdf(""))
+        assert paperless.uploads == [("flyer.pdf", None)]
 
     @pytest.mark.asyncio
     async def test_ocr_failed_when_no_doc_id(self):
