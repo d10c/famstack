@@ -148,7 +148,7 @@ services:
 
   stack-docs-tika:
     container_name: stack-docs-tika
-    image: apache/tika:4.2.0
+    image: apache/tika:3.2.3.0
     labels:
       - "com.centurylinklabs.watchtower.enable=${WATCHTOWER_ENABLE:-true}"
       - "stack.commit=${STACK_COMMIT:-unknown}"
